@@ -1,0 +1,53 @@
+name: Build Smart Library APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Fix file_picker Android compile SDK
+        run: |
+          FILE_PICKER_GRADLE=$(find "$HOME/.pub-cache/hosted/pub.dev" \
+            -path '*/file_picker-8.3.7/android/build.gradle' -print -quit)
+
+          if [ -z "$FILE_PICKER_GRADLE" ]; then
+            echo "file_picker 8.3.7 Gradle file not found"
+            exit 1
+          fi
+
+          sed -i 's/compileSdk 34/compileSdk 36/' "$FILE_PICKER_GRADLE"
+          grep 'compileSdk' "$FILE_PICKER_GRADLE"
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZPHS-Smart-Library-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
